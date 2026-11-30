@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台股跌幅加碼觀察站</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#202633;--muted:#697386;--line:#e5e8ee;--accent:#365f91;--green:#16845b;--amber:#a86b12;--red:#b54747}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif}
+main{max-width:1050px;margin:0 auto;padding:24px 16px 48px}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px}
+h1{font-size:25px;line-height:1.25;margin:0 0 6px}.sub{color:var(--muted);font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap}
+button{border:0;border-radius:9px;background:var(--accent);color:white;padding:10px 14px;font-weight:650;cursor:pointer}button.secondary{background:#e9eef5;color:#31445c}button:disabled{opacity:.6;cursor:wait}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.card,.panel{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:17px;box-shadow:0 2px 8px #1b2b4010}
+.asset-head{display:flex;justify-content:space-between;align-items:center}.ticker{font-size:12px;color:var(--muted);font-weight:700}.asset-name{font-weight:750;font-size:17px}.price{font-size:27px;font-weight:750;margin:12px 0 0;letter-spacing:-.5px}.change{font-size:13px;color:var(--muted)}
+.metric{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #f0f1f4;font-size:13px}.metric:last-child{border:0}.metric span:first-child{color:var(--muted)}
+.progress{height:9px;background:#edf0f4;border-radius:99px;overflow:hidden;margin:10px 0 6px}.bar{height:100%;background:var(--green);border-radius:99px}
+.status{display:inline-block;border-radius:99px;padding:3px 8px;font-size:11px;font-weight:700;background:#edf2f8;color:#52657b}.status.hit{background:#e5f4ed;color:#14724e}.status.warn{background:#fff3df;color:#98600c}
+.section{margin-top:17px}.section h2{font-size:18px;margin:0 0 10px}.formgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}input,select{width:100%;padding:10px 11px;border:1px solid #dce1e8;border-radius:9px;background:white;color:var(--ink);font:inherit}
+.note{font-size:12px;color:var(--muted);margin-top:8px}.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px;min-width:620px}th,td{text-align:right;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:650}
+.alloc{display:grid;grid-template-columns:1fr 1fr;gap:14px}.small{font-size:12px;color:var(--muted)}.big{font-size:22px;font-weight:750}.notice{background:#fff8e9;border:1px solid #f1dfb9;border-radius:12px;padding:12px 14px;font-size:12px;color:#72521e;margin-top:14px}
+.logrow{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr auto;gap:8px;align-items:end;margin-top:10px}.loglist{margin-top:12px}.logitem{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+footer{margin-top:18px;color:var(--muted);font-size:11px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr 1fr}.alloc{grid-template-columns:1fr}.top{display:block}.actions{margin-top:12px}.logrow{grid-template-columns:1fr 1fr}.logrow button{grid-column:1/-1}}
+@media(max-width:430px){.formgrid{grid-template-columns:1fr 1fr}main{padding:18px 12px 36px}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div><h1>台股跌幅加碼觀察站</h1><div class="sub">TAIEX・0050・台積電｜分批布局與資金管理</div></div>
+    <div class="actions"><button id="refresh">↻ 更新行情</button><button class="secondary" id="export">匯出加碼紀錄</button></div>
+  </div>
+  <div class="sub" id="updated">行情尚未載入</div>
+  <section class="section grid" id="cards"></section>
+
+  <section class="section panel">
+    <h2>新增自選觀察股票</h2>
+    <div class="formgrid">
+      <div><label for="customName">股票名稱</label><input id="customName" placeholder="例如：鴻海"></div>
+      <div><label for="customTicker">Yahoo Finance 代號</label><input id="customTicker" placeholder="例如：2317.TW"></div>
+      <div style="display:flex;align-items:end"><button id="addAsset" style="width:100%">＋ 加入觀察清單</button></div>
+    </div>
+    <div class="note">台股上市股票通常使用「股票代號.TW」，上櫃股票通常使用「股票代號.TWO」。例如：鴻海 2317.TW、聯發科 2454.TW。請先確認 Yahoo Finance 上有該代號的行情。</div>
+    <div id="customList" class="small" style="margin-top:8px"></div>
+  </section>
+
+  <section class="section panel">
+    <h2>加碼規則設定</h2>
+    <div class="formgrid">
+      <div><label for="start">第一批啟動跌幅（%）</label><input id="start" type="number" min="0" max="90" step="0.5" value="15"></div>
+      <div><label for="step">每一批間隔（百分點）</label><input id="step" type="number" min="0.5" max="30" step="0.5" value="3"></div>
+      <div><label for="levels">規劃批數</label><input id="levels" type="number" min="1" max="20" step="1" value="6"></div>
+      <div><label for="reserve">加碼預備總資金（元）</label><input id="reserve" type="number" min="0" step="1000" value="300000"></div>
+      <div><label for="allocation">每批分配方式</label><select id="allocation"><option value="equal">各批平均</option><option value="custom">前低後高（1:1.2:1.4…）</option></select></div>
+      <div><label for="active">目前查看標的</label><select id="active"><option value="^TWII">台灣加權指數</option><option value="0050.TW">元大台灣50（0050）</option><option value="2330.TW">台積電（2330）</option></select></div>
+    </div>
+    <div class="note">規則會套用於三個標的；各自以自己的近一年收盤最高點計算跌幅。加權指數僅作市場觀察，不能直接買進。</div>
+  </section>
+
+  <section class="section panel">
+    <h2>各批加碼價位與資金配置</h2>
+    <div class="alloc">
+      <div><div class="small">加碼預備總資金</div><div class="big" id="reserveTotal">—</div><div class="small">依設定批數分配，實際投入以你確認為準</div></div>
+      <div><div class="small">目前選取標的</div><div class="big" id="selectedName">台灣加權指數</div><div class="small" id="selectedDrawdown">等待行情資料</div></div>
+    </div>
+    <div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>批次</th><th>累積跌幅門檻</th><th>參考指數／股價</th><th>建議配置金額</th><th>觸發狀態</th></tr></thead><tbody id="levelsBody"></tbody></table></div>
+    <div class="note">參考價位 = 該標的近一年收盤最高價 ×（1 − 累積跌幅）。此為觀察門檻，不是自動下單或買進指令。</div>
+  </section>
+
+  <section class="section panel">
+    <h2>加碼執行紀錄</h2>
+    <div class="logrow">
+      <div><label>標的</label><select id="logAsset"><option value="^TWII">加權指數（僅觀察）</option><option value="0050.TW">0050</option><option value="2330.TW">台積電</option></select></div>
+      <div><label>加碼日期</label><input id="logDate" type="date"></div>
+      <div><label>成交價格</label><input id="logPrice" type="number" min="0" step="0.01" placeholder="輸入成交價"></div>
+      <div><label>投入金額（元）</label><input id="logAmount" type="number" min="0" step="100" placeholder="輸入金額"></div>
+      <button id="addLog">新增紀錄</button>
+    </div>
+    <div class="loglist" id="logs"><div class="small">尚無加碼紀錄。</div></div>
+    <div class="note">加權指數不能作為實際交易標的，因此紀錄功能會提醒你不要把指數當成可買進商品。</div>
+  </section>
+
+  <div class="notice"><b>資料與風險提醒：</b>本工具嘗試透過 Yahoo Finance 公開行情端點讀取近一年日線資料；第三方服務可能限流、調整或阻擋瀏覽器跨來源請求，故不保證每次都能自動載入。若載入失敗，請稍後重試，或使用手動核對的行情。近一年最高收盤價是方便操作的暫定基準，不等同專業判定的波段高點。建議以收盤價統一比較，並保留足夠現金因應更深修正。</div>
+  <footer>此工具僅供個人紀錄與教育用途，不提供投資建議、不連結券商、不會自動下單。行情可能延遲或無法取得；請以交易所及券商資料核對。</footer>
+</main>
+<script>
+const defaultAssets={
+ "^TWII":{name:"台灣加權指數",ticker:"^TWII",unit:"點"},
+ "0050.TW":{name:"元大台灣50",ticker:"0050.TW",unit:"元"},
+ "2330.TW":{name:"台積電",ticker:"2330.TW",unit:"元"}
+};
+let customAssets=JSON.parse(localStorage.getItem("twCustomAssets")||"{}");
+let assets={...defaultAssets,...customAssets};
+let market={}, logs=JSON.parse(localStorage.getItem("twDrawdownLogs")||"[]");
+function refreshSelectors(){
+ const active=$("active"),log=$("logAsset"),oldActive=active.value,oldLog=log.value;
+ active.innerHTML=Object.entries(assets).map(([s,a])=>`<option value="${s}">${a.name}</option>`).join("");
+ log.innerHTML=Object.entries(assets).map(([s,a])=>`<option value="${s}">${a.name}${s==="^TWII"?"（僅觀察）":""}</option>`).join("");
+ active.value=assets[oldActive]?oldActive:"^TWII";log.value=assets[oldLog]?oldLog:"0050.TW";
+}
+const $=id=>document.getElementById(id);
+const money=n=>Number(n||0).toLocaleString("zh-TW",{maximumFractionDigits:0});
+const num=n=>Number(n).toLocaleString("zh-TW",{maximumFractionDigits:2});
+async function fetchAsset(symbol){
+ const url=`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1y&interval=1d`;
+ const r=await fetch(url,{cache:"no-store"}); if(!r.ok) throw new Error("行情服務回應失敗");
+ const j=await r.json(), result=j.chart?.result?.[0]; if(!result) throw new Error("沒有取得行情資料");
+ const q=result.indicators.quote[0], closes=(q.close||[]).filter(x=>x!=null);
+ if(!closes.length) throw new Error("沒有有效收盤價");
+ const high=Math.max(...closes), current=closes[closes.length-1];
+ const prev=closes.length>1?closes[closes.length-2]:current;
+ return {current,prev,high,change:(current/prev-1)*100,drawdown:(current/high-1)*100,date:new Date(result.timestamp[result.timestamp.length-1]*1000).toLocaleDateString("zh-TW")};
+}
+async function refresh(){
+ $("refresh").disabled=true;$("updated").textContent="正在取得最新可用行情…";
+ const results=await Promise.allSettled(Object.keys(assets).map(async s=>[s,await fetchAsset(s)]));
+ let ok=0,errs=[];
+ results.forEach((res,i)=>{if(res.status==="fulfilled"){market[res.value[0]]=res.value[1];ok++}else errs.push(Object.keys(assets)[i])});
+ render();
+ $("updated").textContent=ok===3?`行情更新完成｜資料日期：${Object.values(market).map(x=>x.date).sort().at(-1)}｜${new Date().toLocaleString("zh-TW")}`:`成功取得 ${ok}/3 項行情${errs.length?`；未取得：${errs.map(s=>assets[s].name).join("、")}`:""}。若載入失敗，可能是行情來源或瀏覽器跨來源限制。`;
+ $("refresh").disabled=false;
+}
+function config(){return {start:+$("start").value,step:+$("step").value,levels:Math.max(1,Math.min(20,+$("levels").value||1)),reserve:Math.max(0,+$("reserve").value||0),allocation:$("allocation").value}}
+function allocations(c){
+ let weights=Array.from({length:c.levels},(_,i)=>c.allocation==="equal"?1:1+i*.2),sum=weights.reduce((a,b)=>a+b,0);
+ return weights.map(w=>c.reserve*w/sum);
+}
+function render(){
+ const cards=$("cards");
+ cards.innerHTML=Object.entries(assets).map(([s,a])=>{
+  const d=market[s];if(!d)return `<article class="card"><div class="asset-head"><div><div class="ticker">${s}</div><div class="asset-name">${a.name}</div></div><span class="status warn">尚無資料</span></div><div class="price">—</div><div class="change">請按「更新行情」重試</div></article>`;
+  const dd=Math.max(0,-d.drawdown),c=config(),hit=dd>=c.start;
+  return `<article class="card"><div class="asset-head"><div><div class="ticker">${s}</div><div class="asset-name">${a.name}</div></div><span class="status ${hit?"hit":""}">${hit?"已達啟動門檻":"觀察中"}</span></div><div class="price">${num(d.current)} <span style="font-size:12px;font-weight:500">${a.unit}</span></div><div class="change">日漲跌 ${d.change>=0?"+":""}${d.change.toFixed(2)}%</div><div class="metric"><span>近一年最高收盤</span><b>${num(d.high)}</b></div><div class="metric"><span>距高點累積跌幅</span><b>${dd.toFixed(2)}%</b></div><div class="metric"><span>資料日期</span><b>${d.date}</b></div><div class="progress"><div class="bar" style="width:${Math.min(100,dd)}%"></div></div><div class="small">跌幅觀察進度（以 100% 顯示上限）</div></article>`;
+ }).join("");
+ const c=config(),symbol=$("active").value,d=market[symbol],a=assets[symbol],tbody=$("levelsBody");
+ $("reserveTotal").textContent=`NT$ ${money(c.reserve)}`;$("selectedName").textContent=a.name;
+ if(!d){$("selectedDrawdown").textContent="尚未取得行情";tbody.innerHTML=`<tr><td colspan="5">請先更新行情資料。</td></tr>`;return}
+ const dd=Math.max(0,-d.drawdown),amts=allocations(c);
+ $("selectedDrawdown").textContent=`目前累積跌幅 ${dd.toFixed(2)}%｜近一年最高收盤 ${num(d.high)}`;
+ tbody.innerHTML=amts.map((amt,i)=>{const threshold=c.start+i*c.step,price=d.high*(1-threshold/100),hit=dd>=threshold;return `<tr><td>第 ${i+1} 批</td><td>${threshold.toFixed(1)}%</td><td>${num(price)}</td><td>NT$ ${money(amt)}</td><td><span class="status ${hit?"hit":""}">${hit?"已達門檻":"尚未達到"}</span></td></tr>`}).join("");
+}
+function renderLogs(){
+ $("logs").innerHTML=logs.length?logs.slice().reverse().map((x,i)=>`<div class="logitem"><span><b>${x.asset}</b><br><span class="small">${x.date}｜成交 ${x.price}</span></span><span>NT$ ${money(x.amount)}</span><button class="secondary" data-del="${logs.length-1-i}" style="padding:5px 9px">刪除</button></div>`).join(""):`<div class="small">尚無加碼紀錄。</div>`;
+ document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{logs.splice(+b.dataset.del,1);saveLogs()});
+}
+function saveLogs(){localStorage.setItem("twDrawdownLogs",JSON.stringify(logs));renderLogs()}
+function renderCustomList(){
+ const custom=Object.entries(customAssets);
+ $("customList").innerHTML=custom.length?`已加入： ${custom.map(([symbol,a])=>`${a.name}（${symbol}） <button class="secondary" data-remove="${symbol}" style="padding:3px 7px;margin:2px">移除</button>`).join("　")}`:"目前尚未新增自選股票。";
+ document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{
+  const symbol=b.dataset.remove;delete customAssets[symbol];delete assets[symbol];delete market[symbol];
+  localStorage.setItem("twCustomAssets",JSON.stringify(customAssets));refreshSelectors();renderCustomList();render();refresh();
+ });
+}
+$("addAsset").onclick=()=>{
+ const name=$("customName").value.trim(),symbol=$("customTicker").value.trim().toUpperCase();
+ if(!name||!symbol){alert("請輸入股票名稱及 Yahoo Finance 代號。");return}
+ if(!/^[0-9A-Z^.-]+$/.test(symbol)){alert("代號格式不正確，請使用例如 2317.TW 或 6488.TWO。");return}
+ if(assets[symbol]){alert("這個代號已在觀察清單中。");return}
+ const unit="元";customAssets[symbol]={name,ticker:symbol,unit};assets[symbol]={name,ticker:symbol,unit};
+ localStorage.setItem("twCustomAssets",JSON.stringify(customAssets));$("customName").value="";$("customTicker").value="";
+ refreshSelectors();renderCustomList();render();refresh();
+};
+refreshSelectors();renderCustomList();
+$("refresh").onclick=refresh;
+["start","step","levels","reserve","allocation","active"].forEach(id=>$(id).addEventListener("input",render));
+$("addLog").onclick=()=>{
+ const symbol=$("logAsset").value;if(symbol==="^TWII"){alert("加權指數是市場指標，不能直接買進。請選擇 0050 或台積電紀錄實際交易。");return}
+ const date=$("logDate").value,price=+$("logPrice").value,amount=+$("logAmount").value;
+ if(!date||price<=0||amount<=0){alert("請填寫日期、成交價格與投入金額。");return}
+ logs.push({asset:assets[symbol].name,date,price,amount});saveLogs();$("logPrice").value="";$("logAmount").value="";
+};
+$("export").onclick=()=>{
+ const rows=[["標的","日期","成交價格","投入金額"],...logs.map(x=>[x.asset,x.date,x.price,x.amount])];
+ const csv="\uFEFF"+rows.map(r=>r.map(v=>`"${String(v).replaceAll('"','""')}"`).join(",")).join("\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="台股加碼紀錄.csv";a.click();URL.revokeObjectURL(a.href);
+};
+$("logDate").value=new Date().toISOString().slice(0,10);
+refreshSelectors();renderCustomList();render();renderLogs();refresh();
+</script>
+</body></html>
