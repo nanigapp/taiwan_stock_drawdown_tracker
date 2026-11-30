@@ -38,10 +38,10 @@ footer{margin-top:18px;color:var(--muted);font-size:11px}
     <h2>新增自選觀察股票</h2>
     <div class="formgrid">
       <div><label for="customName">股票名稱</label><input id="customName" placeholder="例如：鴻海"></div>
-      <div><label for="customTicker">Yahoo Finance 代號</label><input id="customTicker" placeholder="例如：2317.TW"></div>
+      <div><label for="customTicker">台股代號</label><input id="customTicker" placeholder="例如：2317"></div>
       <div style="display:flex;align-items:end"><button id="addAsset" style="width:100%">＋ 加入觀察清單</button></div>
     </div>
-    <div class="note">台股上市股票通常使用「股票代號.TW」，上櫃股票通常使用「股票代號.TWO」。例如：鴻海 2317.TW、聯發科 2454.TW。請先確認 Yahoo Finance 上有該代號的行情。</div>
+    <div class="note">可直接輸入上市或上櫃股票及 ETF 的代號，例如鴻海 2317、元大台灣50 0050。原有的 .TW、.TWO 格式也可使用。</div>
     <div id="customList" class="small" style="margin-top:8px"></div>
   </section>
 
@@ -81,7 +81,7 @@ footer{margin-top:18px;color:var(--muted);font-size:11px}
     <div class="note">加權指數不能作為實際交易標的，因此紀錄功能會提醒你不要把指數當成可買進商品。</div>
   </section>
 
-  <div class="notice"><b>資料與風險提醒：</b>本工具嘗試透過 Yahoo Finance 公開行情端點讀取近一年日線資料；第三方服務可能限流、調整或阻擋瀏覽器跨來源請求，故不保證每次都能自動載入。若載入失敗，請稍後重試，或使用手動核對的行情。近一年最高收盤價是方便操作的暫定基準，不等同專業判定的波段高點。建議以收盤價統一比較，並保留足夠現金因應更深修正。</div>
+  <div class="notice"><b>資料來源：FinMind 台股日成交資訊。</b>本頁使用近一年每日原始收盤價計算跌幅，依資料來源更新時間提供行情。股票或 ETF 若有分割、合併或除權息，前後價格的變動可能影響跌幅判讀。</div>
   <footer>此工具僅供個人紀錄與教育用途，不提供投資建議、不連結券商、不會自動下單。行情可能延遲或無法取得；請以交易所及券商資料核對。</footer>
 </main>
 <script>
@@ -102,23 +102,48 @@ function refreshSelectors(){
 const $=id=>document.getElementById(id);
 const money=n=>Number(n||0).toLocaleString("zh-TW",{maximumFractionDigits:0});
 const num=n=>Number(n).toLocaleString("zh-TW",{maximumFractionDigits:2});
-async function fetchAsset(symbol){
- const url=`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1y&interval=1d`;
- const r=await fetch(url,{cache:"no-store"}); if(!r.ok) throw new Error("行情服務回應失敗");
- const j=await r.json(), result=j.chart?.result?.[0]; if(!result) throw new Error("沒有取得行情資料");
- const q=result.indicators.quote[0], closes=(q.close||[]).filter(x=>x!=null);
- if(!closes.length) throw new Error("沒有有效收盤價");
- const high=Math.max(...closes), current=closes[closes.length-1];
- const prev=closes.length>1?closes[closes.length-2]:current;
- return {current,prev,high,change:(current/prev-1)*100,drawdown:(current/high-1)*100,date:new Date(result.timestamp[result.timestamp.length-1]*1000).toLocaleDateString("zh-TW")};
+function finMindCode(symbol){
+ return symbol==="^TWII" ? "TAIEX" : symbol.replace(/\.TWO?$/, "");
 }
+async function fetchAsset(symbol){
+ const endDate=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Taipei"}).format(new Date());
+ const [year,month,day]=endDate.split("-").map(Number);
+ const lastDay=new Date(Date.UTC(year-1,month,0)).getUTCDate();
+ const startDate=new Date(Date.UTC(year-1,month-1,Math.min(day,lastDay))).toISOString().slice(0,10);
+ const url=new URL("https://api.finmindtrade.com/api/v4/data");
+ url.search=new URLSearchParams({
+  dataset:"TaiwanStockPrice",data_id:finMindCode(symbol),start_date:startDate,end_date:endDate
+ });
+ const response=await fetch(url,{signal:AbortSignal.timeout(15000)});
+ if(!response.ok) throw new Error("行情服務回應失敗");
+ const payload=await response.json();
+ if(payload.status!==200 || !Array.isArray(payload.data)) throw new Error("沒有取得行情資料");
+ const prices=payload.data
+  .filter(row=>typeof row.date==="string" && row.date>=startDate && row.date<=endDate && Number.isFinite(row.close) && row.close>0)
+  .sort((a,b)=>a.date.localeCompare(b.date));
+ if(!prices.length) throw new Error("沒有有效收盤價");
+ const latest=prices.at(-1), current=latest.close;
+ const prev=prices.at(-2)?.close ?? current;
+ const high=Math.max(...prices.map(row=>row.close));
+ return {current,prev,high,change:(current/prev-1)*100,drawdown:(current/high-1)*100,date:latest.date};
+}
+let refreshId=0;
 async function refresh(){
- $("refresh").disabled=true;$("updated").textContent="正在取得最新可用行情…";
- const results=await Promise.allSettled(Object.keys(assets).map(async s=>[s,await fetchAsset(s)]));
- let ok=0,errs=[];
- results.forEach((res,i)=>{if(res.status==="fulfilled"){market[res.value[0]]=res.value[1];ok++}else errs.push(Object.keys(assets)[i])});
+ const requestId=++refreshId, symbols=Object.keys(assets);
+ $("refresh").disabled=true;
+ $("updated").textContent="正在從 FinMind 取得最新可用行情…";
+ const results=await Promise.allSettled(symbols.map(fetchAsset));
+ if(requestId!==refreshId) return;
+ const failed=[];
+ results.forEach((result,i)=>{
+  const symbol=symbols[i];
+  if(result.status==="fulfilled") market[symbol]=result.value;
+  else failed.push(assets[symbol].name);
+ });
  render();
- $("updated").textContent=ok===3?`行情更新完成｜資料日期：${Object.values(market).map(x=>x.date).sort().at(-1)}｜${new Date().toLocaleString("zh-TW")}`:`成功取得 ${ok}/3 項行情${errs.length?`；未取得：${errs.map(s=>assets[s].name).join("、")}`:""}。若載入失敗，可能是行情來源或瀏覽器跨來源限制。`;
+ $("updated").textContent=failed.length
+  ? `成功取得 ${symbols.length-failed.length}/${symbols.length} 項行情；未更新：${failed.join("、")}。已有行情會保留原資料日期。`
+  : `行情更新完成｜最新資料日期：${symbols.map(symbol=>market[symbol].date).sort().at(-1)}｜來源：FinMind`;
  $("refresh").disabled=false;
 }
 function config(){return {start:+$("start").value,step:+$("step").value,levels:Math.max(1,Math.min(20,+$("levels").value||1)),reserve:Math.max(0,+$("reserve").value||0),allocation:$("allocation").value}}
@@ -155,9 +180,9 @@ function renderCustomList(){
 }
 $("addAsset").onclick=()=>{
  const name=$("customName").value.trim(),symbol=$("customTicker").value.trim().toUpperCase();
- if(!name||!symbol){alert("請輸入股票名稱及 Yahoo Finance 代號。");return}
- if(!/^[0-9A-Z^.-]+$/.test(symbol)){alert("代號格式不正確，請使用例如 2317.TW 或 6488.TWO。");return}
- if(assets[symbol]){alert("這個代號已在觀察清單中。");return}
+ if(!name||!symbol){alert("請輸入股票名稱及 台股代號。");return}
+ if(!/^\d{4,6}[A-Z]?(?:\.TWO?)?$/.test(symbol)){alert("代號格式不正確，請使用例如 2317 或 6488。");return}
+ if(Object.keys(assets).some(saved=>finMindCode(saved)===finMindCode(symbol))){alert("這個代號已在觀察清單中。");return}
  const unit="元";customAssets[symbol]={name,ticker:symbol,unit};assets[symbol]={name,ticker:symbol,unit};
  localStorage.setItem("twCustomAssets",JSON.stringify(customAssets));$("customName").value="";$("customTicker").value="";
  refreshSelectors();renderCustomList();render();refresh();
