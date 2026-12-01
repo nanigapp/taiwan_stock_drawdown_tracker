@@ -12,23 +12,36 @@ main{max-width:1050px;margin:0 auto;padding:24px 16px 48px}.dashboard{
  --dashboard-gap:14px;
  display:grid;
  grid-template-areas:
-  "brand index actions"
-  "overview index actions"
-  "cards cards cards";
- grid-template-columns:var(--dashboard-columns);
+  "brand index economy actions"
+  "overview index economy actions"
+  "cards cards cards .";
+ grid-template-columns:var(--dashboard-columns) max-content;
  grid-template-rows:auto 1fr auto;
  column-gap:var(--dashboard-gap);
  row-gap:10px;
  align-items:start;
 }
 .dashboard-brand{grid-area:brand}
-.dashboard-overview{grid-area:overview}
+.dashboard-overview{grid-area:overview;align-self:end}
 .dashboard-overview h2{font-size:18px;margin:0 0 3px}
 .dashboard-status{margin:0 0 5px}
 .dashboard-overview h3{font-size:15px;margin:0}
-.dashboard-actions{grid-area:actions;justify-content:flex-end}
+.dashboard-actions{grid-area:actions;display:grid;gap:8px;justify-self:end}
+.dashboard-actions button{padding:10px 12px;white-space:nowrap}
+.index-summary,.economy-summary{
+ align-self:stretch;display:flex;flex-direction:column;min-width:0;min-height:154px;
+ padding:16px 18px;border:1px solid #dbe6f4;border-radius:13px;box-shadow:0 2px 8px #1b2b400c;
+}
+.economy-summary{grid-area:economy;background:#fff}
+.economy-summary h2{margin:0 0 5px;color:#365f91;font-size:clamp(18px,2.1vw,22px);line-height:1.35}
+.economy-reading{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 10px;margin-bottom:4px}
+.economy-light{display:inline-flex;align-items:center;gap:5px;font-weight:750;color:#a62532;white-space:nowrap}
+.economy-light::before{content:"";width:10px;height:10px;border-radius:50%;background:#cd3948}
+.economy-score{font-size:23px;font-weight:750;line-height:1.15}
+.economy-release{border-top:1px solid var(--line);margin:7px 0 0;padding-top:6px}
+.economy-release time,.economy-release strong{display:block;font-size:13px;font-weight:750}.economy-release [hidden]{display:none}
 .dashboard-cards{grid-area:cards;min-width:0}
-.index-summary{grid-area:index;min-width:0;min-height:154px;padding:16px 18px;background:linear-gradient(135deg,#f8fbff,#fff 70%);border:1px solid #dbe6f4;border-radius:13px;box-shadow:0 2px 8px #1b2b400c}
+.index-summary{grid-area:index;background:linear-gradient(135deg,#f8fbff,#fff 70%)}
 .index-caption{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px}
 .index-caption h2{margin:0;font-size:clamp(18px,2.1vw,22px);color:#365f91}.index-caption .status{white-space:nowrap}
 .index-quote{display:flex;justify-content:space-between;align-items:baseline;gap:5px 10px;flex-wrap:wrap;margin-bottom:3px}
@@ -43,18 +56,40 @@ button{border:0;border-radius:9px;background:var(--accent);color:white;padding:1
 .metric{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #f0f1f4;font-size:13px}.metric:last-child{border:0}.metric span:first-child{color:var(--muted)}
 .progress{height:9px;background:#edf0f4;border-radius:99px;overflow:hidden;margin:10px 0 6px}.bar{height:100%;background:var(--green);border-radius:99px}
 .status{display:inline-block;border-radius:99px;padding:3px 8px;font-size:11px;font-weight:700;background:#edf2f8;color:#52657b}.status.hit{background:#e5f4ed;color:#14724e}.status.warn{background:#fff3df;color:#98600c}
-.section{margin-top:17px}.section h2{font-size:18px;margin:0 0 10px}.watch-pager{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}.watch-pager[hidden]{display:none}.watch-pager button:disabled{cursor:default}.watch-remove{padding:4px 8px;margin-top:9px}.watch-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}.watch-row .watch-remove{margin-top:0}.formgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.section{margin-top:17px}.section h2{font-size:18px;margin:0 0 10px}.watch-pager{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}.watch-pager[hidden]{display:none}.watch-pager button:disabled{cursor:default}.watch-remove{padding:4px 8px;margin-top:9px}.watch-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}.watch-row .watch-remove{margin-top:0}
+#cards > .card{display:flex;flex-direction:column;min-width:0}
+.card-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:auto;padding-top:9px}
+.card-actions .watch-remove{margin-top:0}
+.trend-link{color:var(--accent);font-size:12px;font-weight:700;text-underline-offset:3px}
+.index-summary>.trend-link,.economy-summary>.trend-link{align-self:flex-start;margin-top:auto;padding-top:8px}.formgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}input,select{width:100%;padding:10px 11px;border:1px solid #dce1e8;border-radius:9px;background:white;color:var(--ink);font:inherit}
 .note{font-size:12px;color:var(--muted);margin-top:8px}.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px;min-width:620px}th,td{text-align:right;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:650}
 .alloc{display:grid;grid-template-columns:1fr 1fr;gap:14px}.small{font-size:12px;color:var(--muted)}.big{font-size:22px;font-weight:750}.notice{background:#fff8e9;border:1px solid #f1dfb9;border-radius:12px;padding:12px 14px;font-size:12px;color:#72521e;margin-top:14px}
 .logrow{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr auto;gap:8px;align-items:end;margin-top:10px}.loglist{margin-top:12px}.logitem{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
 footer{margin-top:18px;color:var(--muted);font-size:11px}
-@media(max-width:760px){.formgrid{grid-template-columns:1fr 1fr}.alloc{grid-template-columns:1fr}.dashboard{
- --dashboard-columns:minmax(0,1fr);
- grid-template-areas:"brand" "index" "actions" "overview" "cards";
- grid-template-rows:auto;
-}.dashboard-overview{margin-top:4px}.dashboard-actions{justify-content:flex-start}.logrow{grid-template-columns:1fr 1fr}.logrow button{grid-column:1/-1}}
-@media(max-width:430px){.formgrid{grid-template-columns:1fr 1fr}main{padding:18px 12px 36px}.index-summary{min-height:0;padding:14px}}
+@media(max-width:900px){
+ .dashboard{
+  --dashboard-columns:repeat(2,minmax(0,1fr));
+  grid-template-columns:var(--dashboard-columns);
+  grid-template-areas:"brand actions" "index economy" "overview overview" "cards cards";
+  grid-template-rows:auto;
+ }
+}
+@media(max-width:600px){
+ .dashboard{
+  --dashboard-columns:minmax(0,1fr);
+  grid-template-areas:"brand" "index" "economy" "actions" "overview" "cards";
+ }
+ .dashboard-actions{display:flex;justify-self:stretch}
+ .dashboard-actions button{flex:1}
+ .index-summary,.economy-summary{min-height:0;padding:14px}
+}
+@media(max-width:760px){
+ .formgrid,.logrow{grid-template-columns:1fr 1fr}
+ .alloc{grid-template-columns:1fr}
+ .logrow button{grid-column:1/-1}
+}
+@media(max-width:430px){main{padding:18px 12px 36px}}
 </style>
 </head>
 <body>
@@ -67,8 +102,23 @@ footer{margin-top:18px;color:var(--muted);font-size:11px}
         <span class="status" id="indexStatus">載入中</span>
       </div>
       <div id="indexCard"></div>
+      <a class="trend-link" href="https://mis.twse.com.tw/stock/index?lang=zhHant" target="_blank" rel="noopener noreferrer" aria-label="看臺灣加權指數盤中走勢（另開分頁）">看盤中走勢 ↗</a>
     </section>
-    <div class="actions dashboard-actions"><button id="refresh">↻ 更新行情</button><button class="secondary" id="export">匯出加碼紀錄</button></div>
+    <section class="economy-summary" aria-labelledby="economyTitle">
+      <h2 id="economyTitle">景氣燈號</h2>
+      <div class="economy-reading"><span class="economy-light">紅燈</span><span class="economy-score">40 分</span></div>
+      <div class="sub">資料期別：2026 年 10 月</div>
+      <div class="economy-release">
+        <div class="small" id="economyReleaseLabel">下次發佈日期</div>
+        <time id="economyRelease" datetime="2026-12-28T16:00:00+08:00">2026/12/28（一）16:00</time>
+        <strong id="economyExpired" hidden>請查閱最新預告</strong>
+      </div>
+      <a class="trend-link" href="https://index.ndc.gov.tw/n/zh_tw" target="_blank" rel="noopener noreferrer" aria-label="開啟國發會景氣指標查詢（另開分頁）">國發會景氣指標查詢 ↗</a>
+    </section>
+    <div class="dashboard-actions">
+      <button id="refresh">↻ 更新行情</button>
+      <button class="secondary" id="export">匯出加碼紀錄</button>
+    </div>
     <div class="dashboard-overview">
       <h2 id="dashboardTitle">行情儀表板</h2>
       <p class="sub dashboard-status" id="updated" role="status">行情尚未載入</p>
@@ -197,6 +247,47 @@ const num=n=>Number(n).toLocaleString("zh-TW",{maximumFractionDigits:2});
 function finMindCode(symbol){
  return symbol==="^TWII" ? "TAIEX" : symbol.replace(/\.TWO?$/, "");
 }
+const officialQuotePage="https://mis.twse.com.tw/stock/index?lang=zhHant";
+const exchangeByCode=new Map();
+function trendLink(code,exchange){
+ if(exchange===undefined) return '<span class="small">查詢市場別…</span>';
+ if(!exchange) return `<a class="trend-link" href="${officialQuotePage}" target="_blank" rel="noopener noreferrer" aria-label="到證交所查詢 ${escapeHtml(code)}（另開分頁）">到證交所查詢 ↗</a>`;
+ const url=new URL("/stock/detail-item",officialQuotePage);
+ url.search=new URLSearchParams({id:`${exchange}_${code}.tw`,ex:exchange,lang:"zhHant"});
+ return `<a class="trend-link" href="${escapeHtml(url.href)}" target="_blank" rel="noopener noreferrer" aria-label="看 ${escapeHtml(code)} 盤中走勢（另開分頁）">看盤中走勢 ↗</a>`;
+}
+function stockTrend(symbol){
+ const code=finMindCode(symbol);
+ if(symbol.endsWith(".TW")) return trendLink(code,"tse");
+ if(symbol.endsWith(".TWO")) return trendLink(code,"otc");
+ if(!exchangeByCode.has(code)){
+  exchangeByCode.set(code,undefined);
+  resolveStockExchange(code);
+ }
+ return `<span data-trend-code="${escapeHtml(code)}">${trendLink(code,exchangeByCode.get(code))}</span>`;
+}
+async function resolveStockExchange(code){
+ let exchange=null;
+ try{
+  const url=new URL("https://api.finmindtrade.com/api/v4/data");
+  url.search=new URLSearchParams({dataset:"TaiwanStockInfo",data_id:code});
+  const response=await fetch(url,{signal:AbortSignal.timeout(8000)});
+  if(response.ok){
+   const payload=await response.json();
+   if(payload.status===200 && Array.isArray(payload.data)){
+    const latest=payload.data.filter(row=>row.stock_id===code)
+      .sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+    exchange={twse:"tse",tpex:"otc"}[latest?.type] ?? null;
+   }
+  }
+ }catch{
+  // When the market cannot be verified, offer the official search page.
+ }
+ exchangeByCode.set(code,exchange);
+ for(const slot of $("cards").querySelectorAll("[data-trend-code]")){
+  if(slot.dataset.trendCode===code) slot.innerHTML=trendLink(code,exchange);
+ }
+}
 async function fetchAsset(symbol){
  const endDate=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Taipei"}).format(new Date());
  const [year,month,day]=endDate.split("-").map(Number);
@@ -219,8 +310,17 @@ async function fetchAsset(symbol){
  const high=Math.max(...prices.map(row=>row.close));
  return {current,prev,high,change:(current/prev-1)*100,drawdown:(current/high-1)*100,date:latest.date};
 }
+function updateEconomyNotice(){
+ const release=$("economyRelease");
+ const passed=Date.now()>=Date.parse(release.dateTime);
+ release.hidden=passed;
+ $("economyExpired").hidden=!passed;
+ $("economyReleaseLabel").textContent=passed?"最新發佈日期":"下次發佈日期";
+ $("economyTitle").textContent=passed?"上次記錄的景氣燈號":"景氣燈號";
+}
 let refreshId=0;
 async function refresh(){
+ updateEconomyNotice();
  const requestId=++refreshId, symbols=Object.keys(assets);
  $("refresh").disabled=true;
  $("updated").textContent="正在取得行情…";
@@ -308,10 +408,10 @@ function render(){
  renderIndexSummary(c);
  function card(s){
   const a=assets[s],name=escapeHtml(a.name),ticker=escapeHtml(s);
-  const remove=removeButton(s);
-  const d=market[s];if(!d)return `<article class="card"><div class="asset-head"><div><div class="ticker">${ticker}</div><div class="asset-name">${name}</div></div><span class="status warn">尚無資料</span></div><div class="price">—</div><div class="change">請按「更新行情」重試</div>${remove}</article>`;
+  const actions=`<div class="card-actions">${stockTrend(s)}${removeButton(s)}</div>`;
+  const d=market[s];if(!d)return `<article class="card"><div class="asset-head"><div><div class="ticker">${ticker}</div><div class="asset-name">${name}</div></div><span class="status warn">尚無資料</span></div><div class="price">—</div><div class="change">請按「更新行情」重試</div>${actions}</article>`;
   const dd=Math.max(0,-d.drawdown),hit=c && dd>=c.start;
-  return `<article class="card"><div class="asset-head"><div><div class="ticker">${ticker}</div><div class="asset-name">${name}</div></div><span class="status ${hit?"hit":""}">${!c?"待設定":hit?"已達啟動門檻":"觀察中"}</span></div><div class="price">${num(d.current)} <span style="font-size:12px;font-weight:500">${a.unit}</span></div><div class="change">日漲跌 ${d.change>=0?"+":""}${d.change.toFixed(2)}%</div><div class="metric"><span>近一年最高收盤</span><b>${num(d.high)}</b></div><div class="metric"><span>距高點累積跌幅</span><b>${dd.toFixed(2)}%</b></div><div class="metric"><span>資料日期</span><b>${d.date}</b></div><div class="progress"><div class="bar" style="width:${Math.min(100,dd)}%"></div></div><div class="small">跌幅觀察進度（以 100% 顯示上限）</div>${remove}</article>`;
+  return `<article class="card"><div class="asset-head"><div><div class="ticker">${ticker}</div><div class="asset-name">${name}</div></div><span class="status ${hit?"hit":""}">${!c?"待設定":hit?"已達啟動門檻":"觀察中"}</span></div><div class="price">${num(d.current)} <span style="font-size:12px;font-weight:500">${a.unit}</span></div><div class="change">日漲跌 ${d.change>=0?"+":""}${d.change.toFixed(2)}%</div><div class="metric"><span>近一年最高收盤</span><b>${num(d.high)}</b></div><div class="metric"><span>距高點累積跌幅</span><b>${dd.toFixed(2)}%</b></div><div class="metric"><span>資料日期</span><b>${d.date}</b></div><div class="progress"><div class="bar" style="width:${Math.min(100,dd)}%"></div></div><div class="small">跌幅觀察進度（以 100% 顯示上限）</div>${actions}</article>`;
  }
  $("cards").innerHTML=watchPageSymbols("card").map(card).join("") ||
   '<p class="sub">觀察名單目前沒有股票或 ETF。</p>';
