@@ -60,6 +60,17 @@ button{border:0;border-radius:9px;background:var(--accent);color:white;padding:1
 #cards > .card{display:flex;flex-direction:column;min-width:0}
 .card-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:auto;padding-top:9px}
 .card-actions .watch-remove{margin-top:0}
+.watch-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:end}
+.watch-search #stockSearchStatus{grid-column:1/-1;margin:0}
+.watch-search #stockSearchStatus:empty{display:none}
+.watch-row>span{min-width:0;overflow-wrap:anywhere}
+.watch-tools{display:flex;align-items:center;gap:5px;flex-shrink:0}
+.watch-tools button{padding:5px 8px}
+.watch-handle{cursor:grab;padding:5px;font-weight:750;color:var(--accent);user-select:none}
+.watch-row.drop-before{box-shadow:inset 0 2px var(--accent)}
+.watch-row.drop-after{box-shadow:inset 0 -2px var(--accent)}
+.metric .gain-value{color:#ad2e43}
+@media(max-width:480px){.watch-search{grid-template-columns:1fr}}
 .trend-link{color:var(--accent);font-size:12px;font-weight:700;text-underline-offset:3px}
 .index-summary>.trend-link,.economy-summary>.trend-link{align-self:flex-start;margin-top:auto;padding-top:8px}.formgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}input,select{width:100%;padding:10px 11px;border:1px solid #dce1e8;border-radius:9px;background:white;color:var(--ink);font:inherit}
@@ -136,13 +147,20 @@ footer{margin-top:18px;color:var(--muted);font-size:11px}
 
   <section class="section panel">
     <h2>新增自選觀察股票</h2>
-    <div class="formgrid">
-      <div><label for="customName">股票名稱</label><input id="customName" placeholder="例如：鴻海"></div>
-      <div><label for="customTicker">台股代號</label><input id="customTicker" placeholder="例如：2317"></div>
-      <div style="display:flex;align-items:end"><button id="addAsset" style="width:100%">＋ 加入觀察清單</button></div>
-    </div>
-    <div class="note">輸入上市、上櫃股票或 ETF 的代號即可加入追蹤，例如 2317。也接受 .TW 和 .TWO。</div>
+    <form id="watchSearch" class="watch-search">
+      <div>
+        <label for="stockQuery">中文名稱或股票代碼</label>
+        <input id="stockQuery" placeholder="例如：鴻海或 2317" required>
+      </div>
+      <button id="addAsset" type="submit">＋ 加入觀察清單</button>
+      <div id="stockChoices" hidden>
+        <label for="matchedStock">請選擇符合的標的</label>
+        <select id="matchedStock"></select>
+      </div>
+      <p id="stockSearchStatus" role="status" class="sub"></p>
+    </form>
     <h3 id="listTitle" tabindex="-1" style="font-size:15px;margin:14px 0 5px">觀察名單</h3>
+    <p class="note">拖曳 ⋮⋮ 或使用 ↑↓ 排序，儀表板會同步更新。</p>
     <div id="customList" class="small"></div>
     <nav class="watch-pager" id="listPager" aria-label="觀察名單分頁" hidden>
       <button type="button" class="secondary" id="listPrev">上一頁</button>
@@ -211,8 +229,12 @@ const watchPages={
  card:{page:0,size:3},
  list:{page:0,size:6}
 };
+const watchOrderKey="twDrawdownWatchOrder";
+const savedWatchOrder=JSON.parse(localStorage.getItem(watchOrderKey)||"[]");
+const watchOrder=[...new Set([...savedWatchOrder,...Object.keys(assets)])]
+ .filter(symbol=>symbol!==indexSymbol&&Object.hasOwn(assets,symbol));
 function watchedSymbols(){
- return Object.keys(assets).filter(symbol=>symbol!==indexSymbol);
+ return watchOrder;
 }
 function watchPageSymbols(key){
  const state=watchPages[key],symbols=watchedSymbols();
@@ -226,6 +248,7 @@ function watchPageSymbols(key){
 }
 function saveWatchlist(){
  localStorage.setItem(watchlistKey,JSON.stringify(assets));
+ localStorage.setItem(watchOrderKey,JSON.stringify(watchOrder));
 }
 function escapeHtml(value){
  return String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
@@ -307,8 +330,9 @@ async function fetchAsset(symbol){
  if(!prices.length) throw new Error("沒有有效收盤價");
  const latest=prices.at(-1), current=latest.close;
  const prev=prices.at(-2)?.close ?? current;
- const high=Math.max(...prices.map(row=>row.close));
- return {current,prev,high,change:(current/prev-1)*100,drawdown:(current/high-1)*100,date:latest.date};
+ const closes=prices.map(row=>row.close);
+ const high=Math.max(...closes),low=Math.min(...closes);
+ return {current,prev,high,low,change:(current/prev-1)*100,drawdown:(current/high-1)*100,rise:(current/low-1)*100,date:latest.date};
 }
 function updateEconomyNotice(){
  const release=$("economyRelease");
@@ -411,7 +435,7 @@ function render(){
   const actions=`<div class="card-actions">${stockTrend(s)}${removeButton(s)}</div>`;
   const d=market[s];if(!d)return `<article class="card"><div class="asset-head"><div><div class="ticker">${ticker}</div><div class="asset-name">${name}</div></div><span class="status warn">尚無資料</span></div><div class="price">—</div><div class="change">請按「更新行情」重試</div>${actions}</article>`;
   const dd=Math.max(0,-d.drawdown),hit=c && dd>=c.start;
-  return `<article class="card"><div class="asset-head"><div><div class="ticker">${ticker}</div><div class="asset-name">${name}</div></div><span class="status ${hit?"hit":""}">${!c?"待設定":hit?"已達啟動門檻":"觀察中"}</span></div><div class="price">${num(d.current)} <span style="font-size:12px;font-weight:500">${a.unit}</span></div><div class="change">日漲跌 ${d.change>=0?"+":""}${d.change.toFixed(2)}%</div><div class="metric"><span>近一年最高收盤</span><b>${num(d.high)}</b></div><div class="metric"><span>距高點累積跌幅</span><b>${dd.toFixed(2)}%</b></div><div class="metric"><span>資料日期</span><b>${d.date}</b></div><div class="progress"><div class="bar" style="width:${Math.min(100,dd)}%"></div></div><div class="small">跌幅觀察進度（以 100% 顯示上限）</div>${actions}</article>`;
+  return `<article class="card"><div class="asset-head"><div><div class="ticker">${ticker}</div><div class="asset-name">${name}</div></div><span class="status ${hit?"hit":""}">${!c?"待設定":hit?"已達啟動門檻":"觀察中"}</span></div><div class="price">${num(d.current)} <span style="font-size:12px;font-weight:500">${a.unit}</span></div><div class="change">日漲跌 ${d.change>=0?"+":""}${d.change.toFixed(2)}%</div><div class="metric"><span>近一年最高收盤</span><b>${num(d.high)}</b></div><div class="metric"><span>距高點累積跌幅</span><b>${dd.toFixed(2)}%</b></div><div class="metric"><span title="以近一年最低收盤價為基準">距低點累積漲幅</span><b class="gain-value">${d.rise>0?"+":""}${d.rise.toFixed(2)}%</b></div><div class="metric"><span>資料日期</span><b>${d.date}</b></div><div class="progress"><div class="bar" style="width:${Math.min(100,dd)}%"></div></div><div class="small">跌幅觀察進度（以 100% 顯示上限）</div>${actions}</article>`;
  }
  $("cards").innerHTML=watchPageSymbols("card").map(card).join("") ||
   '<p class="sub">觀察名單目前沒有股票或 ETF。</p>';
@@ -429,7 +453,7 @@ function render(){
  tbody.innerHTML=allocations(c).map((amt,i)=>{const threshold=c.start+i*c.step,price=d.high*(1-threshold/100),hit=dd>=threshold;return `<tr><td>第 ${i+1} 批</td><td>${num(threshold)}%</td><td>${num(price)}</td><td>NT$ ${money(amt)}</td><td><span class="status ${hit?"hit":""}">${hit?"已達門檻":"尚未達到"}</span></td></tr>`}).join("");
 }
 function renderLogs(){
- $("logs").innerHTML=logs.length?logs.slice().reverse().map((x,i)=>`<div class="logitem"><span><b>${x.asset}</b><br><span class="small">${x.date}｜成交 ${x.price}</span></span><span>NT$ ${money(x.amount)}</span><button class="secondary" data-del="${logs.length-1-i}" style="padding:5px 9px">刪除</button></div>`).join(""):`<div class="small">尚無加碼紀錄。</div>`;
+ $("logs").innerHTML=logs.length?logs.slice().reverse().map((x,i)=>`<div class="logitem"><span><b>${escapeHtml(x.asset)}</b><br><span class="small">${x.date}｜成交 ${x.price}</span></span><span>NT$ ${money(x.amount)}</span><button class="secondary" data-del="${logs.length-1-i}" style="padding:5px 9px">刪除</button></div>`).join(""):`<div class="small">尚無加碼紀錄。</div>`;
  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{logs.splice(+b.dataset.del,1);saveLogs()});
 }
 function saveLogs(){localStorage.setItem("twDrawdownLogs",JSON.stringify(logs));renderLogs()}
@@ -438,15 +462,89 @@ function removeButton(symbol){
  return `<button type="button" class="secondary watch-remove" data-remove="${escapeHtml(symbol)}" aria-label="移除 ${name}">移除</button>`;
 }
 function renderWatchlist(){
- $("customList").innerHTML=watchPageSymbols("list").map(symbol=>
-  `<div class="watch-row"><span>${escapeHtml(assets[symbol].name)}（${escapeHtml(symbol)}）</span>${removeButton(symbol)}</div>`
- ).join("") || "觀察名單目前沒有股票或 ETF。";
+ const symbols=watchPageSymbols("list");
+ $("customList").innerHTML=symbols.map(symbol=>{
+  const position=watchOrder.indexOf(symbol),name=escapeHtml(assets[symbol].name),key=escapeHtml(symbol);
+  return `<div class="watch-row" data-watch-symbol="${key}">
+    <span>${name}（${key}）</span>
+    <div class="watch-tools">
+      <span class="watch-handle" draggable="true" aria-hidden="true" title="拖曳排序">⋮⋮</span>
+      <button type="button" class="secondary" data-move="-1" aria-label="上移 ${name}" ${position===0?"disabled":""}>↑</button>
+      <button type="button" class="secondary" data-move="1" aria-label="下移 ${name}" ${position===watchOrder.length-1?"disabled":""}>↓</button>
+      ${removeButton(symbol)}
+    </div></div>`;
+ }).join("") || "觀察名單目前沒有股票或 ETF。";
 }
+function showWatchPosition(position){
+ for(const state of Object.values(watchPages)) state.page=Math.floor(position/state.size);
+}
+function moveWatchedAsset(symbol,destination,focusOffset){
+ const origin=watchOrder.indexOf(symbol);
+ if(origin<0 || destination<0 || destination>=watchOrder.length || origin===destination) return;
+ watchOrder.splice(origin,1);
+ watchOrder.splice(destination,0,symbol);
+ saveWatchlist();
+ showWatchPosition(destination);
+ refreshSelectors();
+ renderWatchlist();
+ render();
+ if(focusOffset){
+  const row=[...$("customList").querySelectorAll("[data-watch-symbol]")]
+   .find(node=>node.dataset.watchSymbol===symbol);
+  (row?.querySelector(`[data-move="${focusOffset}"]:enabled`) ??
+   row?.querySelector("[data-move]:enabled"))?.focus();
+ }
+}
+const watchList=$("customList");
+let draggedSymbol="",dropRow=null;
+function clearDropRow(){
+ dropRow?.classList.remove("drop-before","drop-after");
+ dropRow=null;
+}
+watchList.ondragstart=event=>{
+ const handle=event.target.closest(".watch-handle");
+ if(!handle) return;
+ draggedSymbol=handle.closest("[data-watch-symbol]").dataset.watchSymbol;
+ event.dataTransfer.setData("text/plain",draggedSymbol);
+ event.dataTransfer.effectAllowed="move";
+};
+watchList.ondragover=event=>{
+ if(!draggedSymbol) return;
+ event.preventDefault();
+ clearDropRow();
+ const row=event.target.closest("[data-watch-symbol]");
+ if(!row || row.dataset.watchSymbol===draggedSymbol) return;
+ const bounds=row.getBoundingClientRect();
+ row.classList.add(event.clientY<bounds.top+bounds.height/2?"drop-before":"drop-after");
+ dropRow=row;
+};
+watchList.ondragleave=event=>{
+ if(!watchList.contains(event.relatedTarget)) clearDropRow();
+};
+watchList.ondrop=event=>{
+ if(!draggedSymbol) return;
+ event.preventDefault();
+ const row=event.target.closest("[data-watch-symbol]");
+ if(row && row.dataset.watchSymbol!==draggedSymbol){
+  const origin=watchOrder.indexOf(draggedSymbol);
+  const anchor=watchOrder.indexOf(row.dataset.watchSymbol);
+  const bounds=row.getBoundingClientRect();
+  const insert=anchor+Number(event.clientY>=bounds.top+bounds.height/2);
+  moveWatchedAsset(draggedSymbol,insert-Number(origin<insert));
+ }
+ clearDropRow();
+ draggedSymbol="";
+};
+watchList.ondragend=()=>{
+ clearDropRow();
+ draggedSymbol="";
+};
 function removeWatchedAsset(event){
  const symbol=event.target.closest("button[data-remove]")?.dataset.remove;
  if(!symbol || symbol===indexSymbol || !Object.hasOwn(assets,symbol)) return;
  delete assets[symbol];
  delete market[symbol];
+ watchOrder.splice(watchOrder.indexOf(symbol),1);
  saveWatchlist();
  refreshSelectors();
  if(savedRules.active===symbol){
@@ -458,7 +556,14 @@ function removeWatchedAsset(event){
  $(event.currentTarget.id==="cards"?"watchTitle":"listTitle").focus();
  refresh();
 }
-for(const id of ["cards","customList"]) $(id).onclick=removeWatchedAsset;
+$("cards").onclick=removeWatchedAsset;
+watchList.onclick=event=>{
+ const button=event.target.closest("button[data-move]");
+ if(!button){removeWatchedAsset(event);return}
+ const symbol=button.closest("[data-watch-symbol]").dataset.watchSymbol;
+ const offset=Number(button.dataset.move);
+ moveWatchedAsset(symbol,watchOrder.indexOf(symbol)+offset,offset);
+};
 for(const key of Object.keys(watchPages)){
  for(const [suffix,offset] of [["Prev",-1],["Next",1]]){
   $(key+suffix).onclick=()=>{
@@ -468,16 +573,93 @@ for(const key of Object.keys(watchPages)){
   };
  }
 }
-$("addAsset").onclick=()=>{
- const name=$("customName").value.trim(),symbol=$("customTicker").value.trim().toUpperCase();
- if(!name||!symbol){alert("請輸入股票名稱及 台股代號。");return}
- if(!/^\d{4,6}[A-Z]?(?:\.TWO?)?$/.test(symbol)){alert("代號格式不正確，請使用例如 2317 或 6488。");return}
- if(Object.keys(assets).some(saved=>finMindCode(saved)===finMindCode(symbol))){alert("這個代號已在觀察清單中。");return}
- assets[symbol]={name,ticker:symbol,unit:"元"};
+const searchInput=$("stockQuery"),matchesPanel=$("stockChoices"),matchSelect=$("matchedStock");
+let stockDirectory=null,searchMatches=[];
+function normalizeStockName(name){
+ return name.normalize("NFKC").replace(/臺/g,"台").replace(/\s+/g,"").toUpperCase();
+}
+async function searchStocks(query){
+ const code=/^\d{4,6}[A-Z]?(?:\.TWO?)?$/.test(query)?finMindCode(query):"";
+ let rows=stockDirectory;
+ if(!rows){
+  const url=new URL("https://api.finmindtrade.com/api/v4/data");
+  url.search=new URLSearchParams({dataset:"TaiwanStockInfo"});
+  if(code) url.searchParams.set("data_id",code);
+  const response=await fetch(url,{signal:AbortSignal.timeout(20000)});
+  if(!response.ok) throw new Error("lookup failed");
+  const payload=await response.json();
+  if(payload.status!==200 || !Array.isArray(payload.data)) throw new Error("invalid directory");
+  rows=payload.data;
+  if(!code) stockDirectory=rows;
+ }
+ const latest=new Map();
+ for(const row of rows){
+  if(typeof row.stock_id!=="string" || !/^\d{4,6}[A-Z]?$/.test(row.stock_id)) continue;
+  if(!latest.has(row.stock_id) || String(row.date)>=String(latest.get(row.stock_id).date)){
+   latest.set(row.stock_id,row);
+  }
+ }
+ const matches=[...latest.values()].filter(row=>
+  ["twse","tpex"].includes(row.type) && typeof row.stock_name==="string" &&
+  (code?row.stock_id===code:normalizeStockName(row.stock_name).includes(query))
+ );
+ const exact=matches.filter(row=>normalizeStockName(row.stock_name)===query);
+ return exact.length?exact:matches;
+}
+function resetStockMatches(){
+ searchMatches=[];
+ matchesPanel.hidden=true;
+ matchSelect.innerHTML="";
+}
+searchInput.oninput=()=>{
+ resetStockMatches();
+ $("stockSearchStatus").textContent="";
+};
+$("watchSearch").onsubmit=async event=>{
+ event.preventDefault();
+ const query=normalizeStockName(searchInput.value.trim()),button=$("addAsset"),status=$("stockSearchStatus");
+ if(!query || button.disabled) return;
+ let stock=searchMatches.find(row=>row.stock_id===matchSelect.value);
+ if(searchMatches.length && !stock){
+  status.textContent="請先選擇一個標的。";
+  matchSelect.focus();
+  return;
+ }
+ if(!stock){
+  button.disabled=true;
+  status.textContent="正在查詢股票資料…";
+  let matches;
+  try{matches=await searchStocks(query)}
+  catch{
+   if(query===normalizeStockName(searchInput.value.trim())) status.textContent="目前無法查詢股票資料，請稍後重試。";
+   return;
+  }finally{button.disabled=false}
+  if(query!==normalizeStockName(searchInput.value.trim())) return;
+  if(!matches.length){status.textContent="找不到符合的上市、上櫃股票或 ETF。請試試完整名稱或代碼。";return}
+  if(matches.length>1){
+   searchMatches=matches;
+   matchSelect.innerHTML='<option value="">請選擇</option>'+matches.map(row=>
+    `<option value="${escapeHtml(row.stock_id)}">${escapeHtml(row.stock_name)}（${escapeHtml(row.stock_id)}）</option>`
+   ).join("");
+   matchesPanel.hidden=false;
+   status.textContent="找到多筆結果，請選擇後再按「加入觀察清單」。";
+   matchSelect.focus();
+   return;
+  }
+  stock=matches[0];
+ }
+ if(watchOrder.some(symbol=>finMindCode(symbol)===stock.stock_id)){
+  status.textContent="這個標的已在觀察名單中。";
+  return;
+ }
+ const symbol=stock.stock_id+(stock.type==="tpex"?".TWO":".TW");
+ assets[symbol]={name:stock.stock_name,ticker:symbol,unit:"元"};
+ watchOrder.push(symbol);
  saveWatchlist();
- const position=watchedSymbols().indexOf(symbol);
- for(const state of Object.values(watchPages)) state.page=Math.floor(position/state.size);
- $("customName").value="";$("customTicker").value="";
+ showWatchPosition(watchOrder.length-1);
+ searchInput.value="";
+ resetStockMatches();
+ status.textContent=`已加入 ${stock.stock_name}（${stock.stock_id}）。`;
  refreshSelectors();renderWatchlist();render();refresh();
 };
 $("refresh").onclick=refresh;
