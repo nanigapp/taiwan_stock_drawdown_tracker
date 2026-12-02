@@ -66,7 +66,13 @@ button{border:0;border-radius:9px;background:var(--accent);color:white;padding:1
 .watch-row>span{min-width:0;overflow-wrap:anywhere}
 .watch-tools{display:flex;align-items:center;gap:5px;flex-shrink:0}
 .watch-tools button{padding:5px 8px}
-.watch-handle{cursor:grab;padding:5px;font-weight:750;color:var(--accent);user-select:none}
+.watch-row{cursor:grab;user-select:none;padding-inline:6px;border-radius:5px}
+.watch-row:hover{background:#f3f7fc}
+.watch-row button{cursor:pointer}
+.watch-row button:disabled{cursor:default}
+.watch-row.is-dragging{background:#e8f0fa;opacity:.68}
+#customList.is-sorting,#customList.is-sorting *{cursor:grabbing}
+.watch-handle{padding:3px 6px 3px 0;font-weight:750;color:var(--accent)}
 .watch-row.drop-before{box-shadow:inset 0 2px var(--accent)}
 .watch-row.drop-after{box-shadow:inset 0 -2px var(--accent)}
 .metric .gain-value{color:#ad2e43}
@@ -160,7 +166,7 @@ footer{margin-top:18px;color:var(--muted);font-size:11px}
       <p id="stockSearchStatus" role="status" class="sub"></p>
     </form>
     <h3 id="listTitle" tabindex="-1" style="font-size:15px;margin:14px 0 5px">觀察名單</h3>
-    <p class="note">拖曳 ⋮⋮ 或使用 ↑↓ 排序，儀表板會同步更新。</p>
+    <p class="note">滑鼠移到任一列，按住左鍵即可拖曳排序。也可用 ↑↓，儀表板會同步更新。</p>
     <div id="customList" class="small"></div>
     <nav class="watch-pager" id="listPager" aria-label="觀察名單分頁" hidden>
       <button type="button" class="secondary" id="listPrev">上一頁</button>
@@ -435,7 +441,7 @@ function render(){
   const actions=`<div class="card-actions">${stockTrend(s)}${removeButton(s)}</div>`;
   const d=market[s];if(!d)return `<article class="card"><div class="asset-head"><div><div class="ticker">${ticker}</div><div class="asset-name">${name}</div></div><span class="status warn">尚無資料</span></div><div class="price">—</div><div class="change">請按「更新行情」重試</div>${actions}</article>`;
   const dd=Math.max(0,-d.drawdown),hit=c && dd>=c.start;
-  return `<article class="card"><div class="asset-head"><div><div class="ticker">${ticker}</div><div class="asset-name">${name}</div></div><span class="status ${hit?"hit":""}">${!c?"待設定":hit?"已達啟動門檻":"觀察中"}</span></div><div class="price">${num(d.current)} <span style="font-size:12px;font-weight:500">${a.unit}</span></div><div class="change">日漲跌 ${d.change>=0?"+":""}${d.change.toFixed(2)}%</div><div class="metric"><span>近一年最高收盤</span><b>${num(d.high)}</b></div><div class="metric"><span>距高點累積跌幅</span><b>${dd.toFixed(2)}%</b></div><div class="metric"><span title="以近一年最低收盤價為基準">距低點累積漲幅</span><b class="gain-value">${d.rise>0?"+":""}${d.rise.toFixed(2)}%</b></div><div class="metric"><span>資料日期</span><b>${d.date}</b></div><div class="progress"><div class="bar" style="width:${Math.min(100,dd)}%"></div></div><div class="small">跌幅觀察進度（以 100% 顯示上限）</div>${actions}</article>`;
+  return `<article class="card"><div class="asset-head"><div><div class="ticker">${ticker}</div><div class="asset-name">${name}</div></div><span class="status ${hit?"hit":""}">${!c?"待設定":hit?"已達啟動門檻":"觀察中"}</span></div><div class="price">${num(d.current)} <span style="font-size:12px;font-weight:500">${a.unit}</span></div><div class="change">日漲跌 ${d.change>=0?"+":""}${d.change.toFixed(2)}%</div><div class="metric"><span title="以近一年最低收盤價為基準">距低點累積漲幅</span><b class="gain-value">${d.rise>0?"+":""}${d.rise.toFixed(2)}%</b></div><div class="metric"><span>距高點累積跌幅</span><b>${dd.toFixed(2)}%</b></div><div class="metric"><span>資料日期</span><b>${d.date}</b></div><div class="progress"><div class="bar" style="width:${Math.min(100,dd)}%"></div></div><div class="small">跌幅觀察進度（以 100% 顯示上限）</div>${actions}</article>`;
  }
  $("cards").innerHTML=watchPageSymbols("card").map(card).join("") ||
   '<p class="sub">觀察名單目前沒有股票或 ETF。</p>';
@@ -466,9 +472,8 @@ function renderWatchlist(){
  $("customList").innerHTML=symbols.map(symbol=>{
   const position=watchOrder.indexOf(symbol),name=escapeHtml(assets[symbol].name),key=escapeHtml(symbol);
   return `<div class="watch-row" data-watch-symbol="${key}">
-    <span>${name}（${key}）</span>
+    <span><span class="watch-handle" aria-hidden="true">⋮⋮</span>${name}（${key}）</span>
     <div class="watch-tools">
-      <span class="watch-handle" draggable="true" aria-hidden="true" title="拖曳排序">⋮⋮</span>
       <button type="button" class="secondary" data-move="-1" aria-label="上移 ${name}" ${position===0?"disabled":""}>↑</button>
       <button type="button" class="secondary" data-move="1" aria-label="下移 ${name}" ${position===watchOrder.length-1?"disabled":""}>↓</button>
       ${removeButton(symbol)}
@@ -496,48 +501,55 @@ function moveWatchedAsset(symbol,destination,focusOffset){
  }
 }
 const watchList=$("customList");
-let draggedSymbol="",dropRow=null;
-function clearDropRow(){
- dropRow?.classList.remove("drop-before","drop-after");
- dropRow=null;
-}
-watchList.ondragstart=event=>{
- const handle=event.target.closest(".watch-handle");
- if(!handle) return;
- draggedSymbol=handle.closest("[data-watch-symbol]").dataset.watchSymbol;
- event.dataTransfer.setData("text/plain",draggedSymbol);
- event.dataTransfer.effectAllowed="move";
-};
-watchList.ondragover=event=>{
- if(!draggedSymbol) return;
- event.preventDefault();
- clearDropRow();
- const row=event.target.closest("[data-watch-symbol]");
- if(!row || row.dataset.watchSymbol===draggedSymbol) return;
+let watchDrag=null;
+function updateWatchDropTarget(event){
+ const {row:source}=watchDrag;
+ const target=document.elementFromPoint(event.clientX,event.clientY)?.closest("[data-watch-symbol]");
+ const row=target && target!==source && watchList.contains(target)?target:null;
+ watchDrag.target?.classList.remove("drop-before","drop-after");
+ watchDrag.target=row;
+ if(!row) return;
  const bounds=row.getBoundingClientRect();
- row.classList.add(event.clientY<bounds.top+bounds.height/2?"drop-before":"drop-after");
- dropRow=row;
-};
-watchList.ondragleave=event=>{
- if(!watchList.contains(event.relatedTarget)) clearDropRow();
-};
-watchList.ondrop=event=>{
- if(!draggedSymbol) return;
- event.preventDefault();
+ watchDrag.after=event.clientY>=bounds.top+bounds.height/2;
+ row.classList.add(watchDrag.after?"drop-after":"drop-before");
+}
+watchList.onpointerdown=event=>{
+ if(event.button!==0 || event.pointerType==="touch" || watchDrag ||
+    event.target.closest("button,a,input,select")) return;
  const row=event.target.closest("[data-watch-symbol]");
- if(row && row.dataset.watchSymbol!==draggedSymbol){
-  const origin=watchOrder.indexOf(draggedSymbol);
-  const anchor=watchOrder.indexOf(row.dataset.watchSymbol);
-  const bounds=row.getBoundingClientRect();
-  const insert=anchor+Number(event.clientY>=bounds.top+bounds.height/2);
-  moveWatchedAsset(draggedSymbol,insert-Number(origin<insert));
- }
- clearDropRow();
- draggedSymbol="";
+ if(!row) return;
+ watchDrag={id:event.pointerId,row,startY:event.clientY,target:null,after:false,active:false};
+ watchList.setPointerCapture(event.pointerId);
 };
-watchList.ondragend=()=>{
- clearDropRow();
- draggedSymbol="";
+watchList.onpointermove=event=>{
+ if(watchDrag?.id!==event.pointerId) return;
+ if(!watchDrag.active){
+  if(Math.abs(event.clientY-watchDrag.startY)<4) return;
+  watchDrag.active=true;
+  watchDrag.row.classList.add("is-dragging");
+  watchList.classList.add("is-sorting");
+ }
+ updateWatchDropTarget(event);
+};
+function clearWatchDrag(){
+ watchDrag.row.classList.remove("is-dragging");
+ watchDrag.target?.classList.remove("drop-before","drop-after");
+ watchList.classList.remove("is-sorting");
+ watchDrag=null;
+}
+watchList.onpointerup=event=>{
+ if(watchDrag?.id!==event.pointerId) return;
+ if(watchDrag.active) updateWatchDropTarget(event);
+ const {row,target,after}=watchDrag;
+ clearWatchDrag();
+ if(!target) return;
+ const symbol=row.dataset.watchSymbol;
+ const origin=watchOrder.indexOf(symbol);
+ const insert=watchOrder.indexOf(target.dataset.watchSymbol)+Number(after);
+ moveWatchedAsset(symbol,insert-Number(origin<insert));
+};
+watchList.onpointercancel=watchList.onlostpointercapture=event=>{
+ if(watchDrag?.id===event.pointerId) clearWatchDrag();
 };
 function removeWatchedAsset(event){
  const symbol=event.target.closest("button[data-remove]")?.dataset.remove;
